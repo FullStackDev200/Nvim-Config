@@ -1,8 +1,8 @@
 require('blink.cmp').setup({
   snippets = { preset = "luasnip" },
-  cmdline = { enabled = true },
+  cmdline = { enabled = true, completion = { ghost_text = { enabled = false }, } },
   appearance = { nerd_font_variant = "normal" },
-  fuzzy = { 
+  fuzzy = {
     implementation = "prefer_rust",
     sorts = {
       "exact",
@@ -20,7 +20,7 @@ require('blink.cmp').setup({
   },
 
   completion = {
-    ghost_text = { enabled = true },
+    ghost_text = { enabled = false },
     documentation = {
       auto_show = false,
       auto_show_delay_ms = 200,
