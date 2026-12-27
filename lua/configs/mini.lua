@@ -5,6 +5,7 @@ require("mini.pick").setup()
 require("mini.pairs").setup()
 require("mini.extra").setup()
 require("mini.operators").setup()
+require("mini.statuscolumn").setup()
 
 require("mini.files").setup()
 vim.keymap.set("n", "<leader>e", "<cmd>lua MiniFiles.open()<CR>", { silent = true, desc = "Open Navigation Tree"})
@@ -22,6 +23,7 @@ require("mini.basics").setup {
   mappings = {
     windows = true,
     move_with_alt = true,
+    search = true,
   },
 }
 

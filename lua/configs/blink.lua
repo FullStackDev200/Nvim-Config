@@ -10,7 +10,21 @@ require('blink.cmp').setup({
       "sort_text",
     },
   },
-  sources = { default = { "snippets", "lsp", "buffer", "path" } },
+
+  sources = {
+    default = { "snippets", "lsp", "buffer", "path" },
+    providers = {
+      buffer = {
+        opts = {
+          get_bufnrs = function()
+            return vim.tbl_filter(function(bufnr)
+              return vim.bo[bufnr].buftype == ''
+            end, vim.api.nvim_list_bufs())
+          end
+        }
+      }
+    }
+  },
 
   keymap = {
     preset = "default",

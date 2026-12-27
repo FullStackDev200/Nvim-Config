@@ -144,9 +144,10 @@ map("n", "<leader>ca", vim.lsp.buf.code_action, { desc = "Code action" })
 
 ----- Telescope mappings
 map("n", "<leader>ff", "<cmd>Telescope find_files<CR>", { desc = "Telescope Files" })
-map("n", "<leader>fo", "<cmd>Telescope oldfiles<CR>", { desc = "Telescope Regex" })
+map("n", "<leader>fo", "<cmd>Telescope oldfiles<CR>", { desc = "Telescope Oldfiles" })
 map("n", "<leader>fw", "<cmd>Telescope live_grep<CR>", { desc = "Telescope Regex" })
-map("n", "<leader>fh", "<cmd>Telescope help_tags<CR>", { desc = "Telescope Regex" })
+map("n", "<leader>fb", "<cmd>Telescope buffers<CR>", { desc = "Telescope Buffers " })
+map("n", "<leader>fh", "<cmd>Telescope help_tags<CR>", { desc = "Telescope Help" })
 map("n", "<leader>fm", "<cmd>Telescope keymaps<CR>", { desc = "Telescope Mappings" })
 map("n", "<leader>fgc", "<cmd>Telescope git_commits<CR>", { desc = "Telescope Git Commits" })
 map("n", "<leader>fgs", "<cmd>Telescope git_status<CR>", { desc = "Telescope Git Status" })
@@ -176,12 +177,78 @@ map_toggle("t", function()
   vim.notify((not isToggled and "  " or "no") .. "ghost_text")
 end, "Toggle autocomplete")
 
+----- Dot repeats everything
+local last ---@type vim.event.cmdatom.data?
+vim.api.nvim_create_autocmd('CmdAtom', {
+  callback = function(ev)
+    local is_redo_or_undo = ev.data.changed and (ev.data.undoseq or 0) <= (vim.b[ev.buf].maxseq or 0)
+    vim.b[ev.buf].maxseq = math.max(vim.b[ev.buf].maxseq or 0, ev.data.undoseq or 0)
+    if ev.data.changed and not is_redo_or_undo and ev.data.lhs ~= '.' then
+      last = ev.data
+    end
+  end,
+})
+vim.keymap.set('n', '.', function()
+  -- Multicursors: degrade to builtin "." (cascades).
+  local mc = vim.api.nvim_create_namespace('nvim.multicursor')
+  if #vim.api.nvim_buf_get_extmarks(0, mc, 0, -1, { limit = 1 }) > 0 then
+    vim.api.nvim_feedkeys('.', 'n', false)
+    return
+  end
+  -- CmdAtom is deferred; schedule the replay, in case "." follows an edit.
+  vim.schedule(function()
+    if last then
+      vim.api.nvim_feedkeys(last.keys or last.lhs, last.keys and 'n' or 'm', false)
+    end
+  end)
+end)
 
+----- Comma repeating last motion
+local last ---@type vim.event.cmdatom.data?
+vim.api.nvim_create_autocmd('CmdAtom', {
+  callback = function(ev)
+    -- Skip edits, and the "," mapping itself.
+    local motion = ev.data.moved or ev.match == 'motion'
+    if motion and not (ev.data.changed or ev.data.lhs == ',') then
+      last = ev.data
+    end
+  end,
+})
+vim.keymap.set('n', ',', function()
+  -- CmdAtom is deferred; schedule the replay, in case "," follows a motion.
+  vim.schedule(function()
+    if last then
+      vim.api.nvim_feedkeys(last.keys or last.lhs, last.keys and 'n' or 'm', false)
+    end
+  end)
+end)
 
------ Luasnip
-map("n", "*", function()
-  vim.cmd "keepjumps normal! *N"
-end, { silent = true })
+----- multicursor mappings
+map("n", "gn", "Qn", { desc = 'Add mark to the current position and find next match of the word under cursor' })
+map('x', 'gn', function()
+  -- 1. Yank the visual selection into the unnamed register temporarily
+  local saved_reg = vim.fn.getreg('"')
+  local saved_regtype = vim.fn.getregtype('"')
+  vim.cmd('normal! y')
+  local pattern = vim.fn.getreg('"')
+  vim.fn.setreg('"', saved_reg, saved_regtype)
+
+  -- Escape special regex characters so literal text is matched
+  pattern = vim.fn.escape(pattern, '\\/.*$^~[]')
+  -- Replace newlines with \n for multi-line selections
+  pattern = pattern:gsub('\n', '\\n')
+
+  -- 2. Move to the start of the visual selection (`<`)
+  vim.cmd('normal! `<')
+
+  -- 3. Set search register and jump to the start of the first match
+  vim.fn.setreg('/', pattern)
+  vim.cmd('set hlsearch')
+
+  -- Drop cursor with Q on the first match, then jump to the next match
+  vim.cmd('normal! Qn')
+end, { desc = 'Put cursor and jump to next match' })
+
 
 map({ "i", "s" }, "<C-j>", function()
   require("luasnip").jump(1)
